@@ -156,11 +156,13 @@ function renderTitle(st) {
 }
 function dur(secs) {
   if (secs == null) return "";
-  if (secs < 60) return "<1m";
+  secs = Math.max(1, Math.round(secs));
+  if (secs < 60) return secs + "s";
+  if (secs < 600) { const m = Math.floor(secs / 60), r = secs % 60; return r ? `${m}m ${String(r).padStart(2, "0")}s` : m + "m"; }
   const m = Math.round(secs / 60);
   return m < 60 ? m + "m" : Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
 }
-function aboutTxt(secs) { return secs < 60 ? "under a minute" : "about " + dur(secs); }
+function aboutTxt(secs) { return "about " + dur(secs); }
 
 /* ------------------------------------------------------------ tonight's order */
 function renderSchedule(sch) {
@@ -600,6 +602,12 @@ $("#nav-settings").onclick = () => openSettings();
 $("#t-shutdown").onchange = (e) => api("set_toggle", "shutdown_when_done", e.target.checked);
 $("#t-awake").onchange = (e) => api("set_toggle", "keep_awake", e.target.checked);
 $("#btn-add").onclick = $("#btn-add-empty").onclick = async () => { const ids = await api("pick_files"); await poll1(); if (ids && ids.length) select(ids[0]); };
+async function refreshAll() {
+  const b = $("#btn-refresh");
+  b.classList.remove("spin"); void b.offsetWidth; b.classList.add("spin");
+  await api("refresh_all"); poll1();
+}
+$("#btn-refresh").onclick = refreshAll;
 $("#btn-render").onclick = async () => {
   if (S.last && S.last.status.running) { Sound.play("stop"); await api("stop"); poll1(); return; }
   const r = await api("render_all", false);
@@ -626,6 +634,7 @@ function openModal(kind, html) {
 function closeModal() { S.modal = null; $("#modal").hidden = true; $("#scrim").hidden = true; $("#nav-settings").classList.remove("on"); }
 $("#scrim").onclick = () => { if (S.modal && !["close", "shutdown"].includes(S.modal)) closeModal(); };
 document.addEventListener("keydown", (e) => {
+  if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) { e.preventDefault(); if (!S.modal) refreshAll(); return; }
   if (e.key === "Escape") {
     if (!$("#menu").hidden) return closeMenu();
     if (S.modal && !["close", "shutdown"].includes(S.modal)) return closeModal();

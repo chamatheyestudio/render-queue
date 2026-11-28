@@ -28,14 +28,18 @@ def nice_engine(e):
 def dur(secs):
     if secs is None:
         return ""
+    secs = max(1, int(round(secs)))
     if secs < 60:
-        return "< 1m"
+        return "%ds" % secs
+    if secs < 600:
+        m, s = divmod(secs, 60)
+        return "%dm %02ds" % (m, s) if s else "%dm" % m
     m = int(round(secs / 60.0))
     return "%dm" % m if m < 60 else "%dh %02dm" % divmod(m, 60)
 
 
 def about(secs):
-    return "under a minute" if secs < 60 else "about " + dur(secs)
+    return "about " + dur(secs)
 
 
 def per(secs):
@@ -91,6 +95,7 @@ class Core:
                                                                                            "render_all"))
         threading.Thread(target=self._inspect_loop, daemon=True).start()
         threading.Thread(target=self._scan_blenders, daemon=True).start()
+        threading.Thread(target=self._watch_files, daemon=True).start()
         if self.store.settings.get("check_updates", True):
             threading.Timer(4.0, lambda: self.check_updates(silent=True)).start()
         for j in self.store.jobs:
@@ -176,6 +181,41 @@ class Core:
         if p and p.poll() is None:
             try:
                 p.kill()
+            except Exception:
+                pass
+
+    def changed_on_disk(self, j):
+        """Saved again in Blender since the app last read it."""
+        try:
+            return bool(j.get("report")) and os.path.getmtime(j["path"]) != j.get("report_mtime")
+        except OSError:
+            return False
+
+    def refresh(self, j, force=False):
+        """Read a project's file again when it was saved since; the test frame follows by itself.
+        The old details stay on screen until the new ones are in."""
+        if j["status"] in LIVE or j["status"] == "Waiting" or j["id"] in self.inspecting:
+            return False
+        if force:
+            j["report"] = None
+        elif j.get("report") and not self.changed_on_disk(j):
+            return False
+        self._queue_inspect(j)
+        return True
+
+    def _watch_files(self):
+        """Every few seconds, pick up files saved again in Blender, so nobody has to add them again.
+        Paused while a queue renders: Render all checks each file itself before it starts it."""
+        while True:
+            time.sleep(3)
+            try:
+                if self.runner.running or self.pending_render:
+                    continue
+                names = [os.path.basename(j["path"]) for j in list(self.store.jobs)
+                         if self.changed_on_disk(j) and self.refresh(j)]
+                if names:
+                    self.toast = {"text": ("Picked up the new save of %s." % names[0]) if len(names) == 1
+                                  else "Picked up new saves of %d files." % len(names)}
             except Exception:
                 pass
 
@@ -373,7 +413,7 @@ class Core:
             time_text = (dur(left) + " left") if left is not None else "measuring"
         elif j["enabled"] and j["status"] not in ("Skipped",):
             secs = self.job_left(j)
-            time_text = "" if secs is None else ("under 1m" if secs < 60 else "≈ " + dur(secs))
+            time_text = "" if secs is None else "≈ " + dur(secs)
         bits = ["Saves as " + j["output_name"]] if j.get("output_name") else []
         bits.append(scene.get("name") or j.get("scene") or "")
         cam = j.get("camera") or scene.get("camera")
@@ -792,10 +832,21 @@ class Api:
 
     def reread(self, jid):
         j = self._c.job(jid)
-        if j and j["status"] not in LIVE:
-            j["report"] = None
-            self._c._queue_inspect(j)
+        if j:
+            self._c.refresh(j, force=True)
         return True
+
+    def refresh_all(self):
+        """The Refresh button: read every file again, so changes made in Blender show up."""
+        c = self._c
+        if c.runner.running:
+            c.toast = {"text": "Files are checked again by themselves when each one starts rendering."}
+            return 0
+        n = sum(1 for j in list(c.store.jobs) if c.refresh(j))
+        c.recheck()   # textures and output folders are looked at again too
+        c.toast = {"text": ("Reading %d changed file%s again." % (n, "" if n == 1 else "s")) if n
+                   else "Everything is up to date with the saved files."}
+        return n
 
     def check_all(self):
         c = self._c

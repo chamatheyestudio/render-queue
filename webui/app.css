@@ -318,3 +318,8 @@ select option { background: #1c1c21; }
   .btn:active:not(:disabled) { transform: none; }
   .row.leaving { opacity: 0; }
 }
+
+/* Refresh: one turn of the arrow */
+#btn-refresh.spin .ic { animation: spin .5s cubic-bezier(.2,.8,.2,1); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #btn-refresh.spin .ic { animation: none; } }
