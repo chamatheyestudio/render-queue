@@ -84,7 +84,8 @@ jobs:
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           git config user.name "render-queue-ci"; git config user.email "ci@users.noreply.github.com"
           git checkout --orphan ci-shots; git rm -rf --cached . | Out-Null
-          git add shots/windows.png; git commit -m "Windows screenshot from ${{ github.sha }}"
+          Copy-Item "out\${{ matrix.asset }}" "shots\Render Queue test build.exe"
+          git add shots/windows.png "shots/Render Queue test build.exe"; git commit -m "Windows screenshot and test build from ${{ github.sha }}"
           git push -f origin ci-shots
       - uses: actions/upload-artifact@v4
         with:

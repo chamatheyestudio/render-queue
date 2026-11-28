@@ -74,9 +74,15 @@ def run_window(core):
     import webview
     from core import Api
     api = Api(core)
+    width, height = 1320, 860
+    try:  # fit smaller screens, such as laptops
+        scr = webview.screens[0]
+        width, height = min(width, int(scr.width * 0.92)), min(height, int(scr.height * 0.88))
+    except Exception:
+        pass
     window = webview.create_window(
-        "Render Queue", url=resource("webui", "index.html"), js_api=api, width=1320, height=860,
-        min_size=(900, 600), background_color="#0e0e11", text_select=False)
+        "Render Queue", url=resource("webui", "index.html"), js_api=api, width=width, height=height,
+        min_size=(min(900, width), min(600, height)), background_color="#0e0e11", text_select=False)
     core.window = window
 
     def quit_app():
@@ -108,6 +114,21 @@ def run_window(core):
         except Exception:
             pass
     window.events.loaded += on_loaded
+
+    def dark_title_bar():
+        # Windows draws the title bar itself; ask for its dark version so it matches the app
+        if not E.IS_WIN:
+            return
+        try:
+            import ctypes
+            hwnd = window.native.Handle.ToInt32()
+            on = ctypes.c_int(1)
+            for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (newer, then older Windows 10 builds)
+                if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(on), ctypes.sizeof(on)) == 0:
+                    break
+        except Exception:
+            pass
+    window.events.shown += dark_title_bar
 
     try:
         webview.start(gui="edgechromium" if E.IS_WIN else None, http_server=True,
