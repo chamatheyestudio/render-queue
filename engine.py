@@ -23,7 +23,7 @@ import time
 import uuid
 
 APP_NAME = "Render Queue"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 CREDIT = "Built by Matte Black"
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"

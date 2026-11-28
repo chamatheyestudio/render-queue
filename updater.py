@@ -46,8 +46,8 @@ def version_tuple(text):
     return tuple(parts[:3])
 
 
-def is_newer(remote, local=E.APP_VERSION):
-    return version_tuple(remote) > version_tuple(local)
+def is_newer(remote, local=None):
+    return version_tuple(remote) > version_tuple(local or E.APP_VERSION)
 
 
 def _get(url, timeout=15):
