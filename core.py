@@ -602,7 +602,8 @@ class Api:
             "jobs": jobs, "status": c.status_line(), "console": lines, "seq": seq, "notices": notices,
             "toast": toast, "shutdown_in": max(0, int(c.shutdown_at - time.time())) if c.shutdown_at else None,
             "settings": {"shutdown_when_done": bool(c.store.settings.get("shutdown_when_done")),
-                         "keep_awake": bool(c.store.settings.get("keep_awake", True))},
+                         "keep_awake": bool(c.store.settings.get("keep_awake", True)),
+                         "sounds": bool(c.store.settings.get("sounds", True))},
             "schedule": c.schedule(), "timing": sorted(c.estimating),
             "close_requested": c.close_requested, "version": E.APP_VERSION, "credit": E.CREDIT,
             "selftest": "--selftest" in c.argv,
@@ -730,14 +731,29 @@ class Api:
         c = self._c
         j = c.job(jid)
         if j and j["status"] not in LIVE and j["status"] != "Waiting":
+            old = getattr(c, "removed", None)
+            idx = c.store.jobs.index(j)
             c.store.jobs.remove(j)
-            if j.get("thumb") and os.path.exists(j["thumb"]):
+            c.removed = (j, idx)          # kept for Undo; its preview is cleared when the next one is removed
+            if old and old[0].get("thumb") and os.path.exists(old[0]["thumb"]):
                 try:
-                    os.remove(j["thumb"])
+                    os.remove(old[0]["thumb"])
                 except OSError:
                     pass
             c.recheck()
-        return True
+            return True
+        return False
+
+    def undo_remove(self):
+        c = self._c
+        r = getattr(c, "removed", None)
+        if not r:
+            return None
+        j, idx = r
+        c.removed = None
+        c.store.jobs.insert(min(idx, len(c.store.jobs)), j)
+        c.recheck()
+        return j["id"]
 
     def move(self, jid, index):
         c = self._c
@@ -863,7 +879,7 @@ class Api:
                          for b in st.get("blenders", [])],
             "retries": st.get("retries", 2), "freeze_minutes": st.get("freeze_minutes", 30),
             "edited_files": st.get("edited_files", "latest"), "check_updates": st.get("check_updates", True),
-            "auto_time": st.get("auto_time", True),
+            "auto_time": st.get("auto_time", True), "sounds": st.get("sounds", True),
             "version": E.APP_VERSION, "credit": E.CREDIT, "system": E.system_name(), "is_windows": E.IS_WIN,
         }
 
@@ -880,6 +896,8 @@ class Api:
             st["edited_files"] = changes["edited_files"]
         if "check_updates" in changes:
             st["check_updates"] = bool(changes["check_updates"])
+        if "sounds" in changes:
+            st["sounds"] = bool(changes["sounds"])
         if "auto_time" in changes:
             st["auto_time"] = bool(changes["auto_time"])
             if st["auto_time"]:

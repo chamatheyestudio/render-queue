@@ -11,8 +11,40 @@ function api(name, ...args) {
   return fetch("/api/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) }).then((r) => r.json());
 }
 
+/* ------------------------------------------------------------ sounds: tiny tones made on the spot, no files */
+const Sound = (() => {
+  let ctx = null;
+  const on = () => !S.last || S.last.settings.sounds !== false;
+  function ac() {
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  // one soft note: frequency, start offset, length, wave, loudness, optional slide to another frequency
+  function note(c, f, at, len, type = "sine", vol = 0.05, to = null) {
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+  const play = {
+    render: (c) => { note(c, 523.25, 0, 0.14, "triangle", 0.06); note(c, 783.99, 0.08, 0.22, "triangle", 0.06); },
+    stop: (c) => { note(c, 659.25, 0, 0.12, "triangle", 0.05); note(c, 440, 0.08, 0.2, "triangle", 0.05); },
+    remove: (c) => note(c, 320, 0, 0.11, "sine", 0.07, 150),
+    undo: (c) => note(c, 300, 0, 0.12, "sine", 0.06, 620),
+    add: (c) => note(c, 880, 0, 0.09, "sine", 0.035),
+    done: (c) => { note(c, 987.77, 0, 0.18, "sine", 0.04); note(c, 1318.5, 0.06, 0.3, "sine", 0.025); },
+    finished: (c) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(c, f, i * 0.11, 0.5, "triangle", 0.05)); },
+    failed: (c) => { note(c, 392, 0, 0.16, "triangle", 0.06); note(c, 311.13, 0.14, 0.32, "triangle", 0.06); },
+  };
+  return { play(name) { if (!on()) return; const c = ac(); if (c && play[name]) try { play[name](c); } catch (_) {} } };
+})();
+
 const S = { jobs: [], sel: null, seq: 0, detail: null, detailSig: "", thumbs: {}, filter: "all", itab: "settings",
-            modal: null, selftestDone: false, last: null, logTimer: null };
+            modal: null, selftestDone: false, last: null, logTimer: null, kinds: null, seen: null };
 
 /* ------------------------------------------------------------ polling */
 async function poll() {
@@ -21,7 +53,28 @@ async function poll() {
 }
 async function poll1() { try { apply(await api("state", S.seq)); } catch (e) {} }
 
+function listen(st) {
+  const kinds = {};
+  st.jobs.forEach((j) => (kinds[j.id] = j.kind));
+  if (S.kinds) {
+    const wasRunning = S.last && S.last.status.running;
+    let done = 0, failed = 0, added = 0;
+    for (const id in kinds) {
+      if (!(id in S.kinds)) added++;
+      else if (S.kinds[id] === "live" && kinds[id] === "done") done++;
+      else if (S.kinds[id] !== "bad" && kinds[id] === "bad" && st.status.running) failed++;
+    }
+    if (failed) Sound.play("failed");
+    else if (wasRunning && !st.status.running && done && !st.jobs.some((j) => j.kind === "bad")) Sound.play("finished");
+    else if (done) Sound.play("done");
+    else if (added && !S.quietAdd) Sound.play("add");
+  }
+  S.quietAdd = false;
+  S.kinds = kinds;
+}
+
 function apply(st) {
+  listen(st);
   S.last = st;
   S.jobs = st.jobs;
   renderNotices(st.notices);
@@ -61,11 +114,14 @@ $("#notices").addEventListener("click", (e) => {
   else if (b.dataset.call) api(b.dataset.call).then(poll1);
 });
 let toastTimer = null;
-function showToast(text) {
+function showToast(text, action) {
   const t = $("#toast");
-  t.textContent = text; t.hidden = false;
+  t.hidden = true; void t.offsetWidth;   // restart the entrance
+  t.innerHTML = `<span>${esc(text)}</span>${action ? `<button class="btn" id="toast-act">${esc(action.label)}</button>` : ""}`;
+  t.hidden = false;
+  if (action) $("#toast-act").onclick = () => { t.hidden = true; action.run(); };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 4500);
+  toastTimer = setTimeout(() => (t.hidden = true), action ? 7000 : 4500);
 }
 
 /* ------------------------------------------------------------ title row: the one question, when will it be done */
@@ -173,7 +229,10 @@ function rowHTML(j, timing) {
     <div class="cell-r num c-time">${time || `<span class="u">–</span>`}</div>
     <div class="c-prog">${showBar ? `<div class="prog"><span class="cell-r num">${j.done}<span class="u"> / ${j.total}</span></span><span class="bar"><i style="width:${(j.frac * 100).toFixed(1)}%"></i></span></div>` : `<div class="cell-r"><span class="u">–</span></div>`}</div>
     <div class="st c-st">${esc(j.status)}</div>
-    <button class="btn ghost sm icon more-btn" data-menu="${j.id}" title="More" aria-label="More for ${esc(j.name)}">${icon("dots")}</button>`;
+    <div class="row-acts">
+      <button class="btn ghost sm icon del-btn" data-del="${j.id}" ${j.can_edit ? "" : "disabled"} title="Remove from queue" aria-label="Remove ${esc(j.name)} from the queue">${icon("trash")}</button>
+      <button class="btn ghost sm icon more-btn" data-menu="${j.id}" title="More" aria-label="More for ${esc(j.name)}">${icon("dots")}</button>
+    </div>`;
 }
 
 function renderList(jobs, timing) {
@@ -191,18 +250,43 @@ function renderList(jobs, timing) {
     if (!el) {
       el = document.createElement("div");
       el.dataset.id = j.id; el.draggable = true; el.tabIndex = 0; el.setAttribute("role", "row");
-      el.addEventListener("click", (e) => { if (!e.target.closest("[data-menu]")) select(j.id); });
+      el.addEventListener("click", (e) => { if (!e.target.closest("[data-menu],[data-del]")) select(j.id); });
       el.addEventListener("keydown", (e) => { if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(j.id); } });
       el.addEventListener("contextmenu", (e) => { e.preventDefault(); select(j.id); openMenu(j.id, e.clientX, e.clientY); });
       wireDrag(el);
+      if (S.seen) el.classList.add("arrive");
     }
     const sig = JSON.stringify(j) + timing.includes(j.id) + (S.thumbs[j.id] ? S.thumbs[j.id].ver + !!S.thumbs[j.id].url : "");
     if (el.dataset.sig !== sig) { el.innerHTML = rowHTML(j, timing); el.dataset.sig = sig; }
-    el.className = `row k-${j.kind}${j.enabled ? "" : " off"}${S.sel === j.id ? " sel" : ""}`;
+    if (el.classList.contains("leaving")) return;
+    el.className = `row k-${j.kind}${j.enabled ? "" : " off"}${S.sel === j.id ? " sel" : ""}${el.classList.contains("arrive") ? " arrive" : ""}`;
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
     if (j.thumb_ver && (!S.thumbs[j.id] || S.thumbs[j.id].ver !== j.thumb_ver) && !(S.thumbs[j.id] || {}).loading) loadThumb(j.id, j.thumb_ver);
   });
-  [...list.children].forEach((el) => { if (!seen.has(el.dataset.id)) el.remove(); });
+  [...list.children].forEach((el) => { if (!seen.has(el.dataset.id) && !el.classList.contains("leaving")) el.remove(); });
+  S.seen = true;
+}
+document.addEventListener("animationend", (e) => {
+  if (e.target.classList.contains("arrive")) e.target.classList.remove("arrive");
+  if (e.target.classList.contains("leaving")) e.target.remove();
+});
+
+/* one click removes; the message that follows can put it back */
+async function doRemove(id) {
+  const j = S.jobs.find((x) => x.id === id);
+  if (!j || !j.can_edit) return;
+  const el = $(`#list [data-id="${id}"]`);
+  if (el) { el.classList.add("leaving"); if (matchMedia("(prefers-reduced-motion: reduce)").matches) setTimeout(() => el.remove(), 0); }
+  Sound.play("remove");
+  if (S.sel === id) select(null);
+  const ok = await api("remove", id);
+  if (!ok) { if (el) el.classList.remove("leaving"); return; }
+  await poll1();
+  const seg = S.last && S.last.schedule.segs.find((g) => g.id === id);
+  showToast(`Removed ${seg ? seg.name : j.name}.`, { label: "Undo", run: async () => {
+    const back = await api("undo_remove");
+    if (back) { S.quietAdd = true; Sound.play("undo"); await poll1(); select(back); }
+  } });
 }
 
 async function loadThumb(id, ver) {
@@ -214,6 +298,8 @@ async function loadThumb(id, ver) {
 }
 
 $("#list").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-del]");
+  if (d) { e.stopPropagation(); doRemove(d.dataset.del); return; }
   const b = e.target.closest("[data-menu]");
   if (!b) return;
   e.stopPropagation(); select(b.dataset.menu);
@@ -293,7 +379,7 @@ function openMenu(id, x, y) {
     if (a === "output") await api("open_output", id);
     if (a === "log") select(id, "log");
     if (a === "file") await api("show_file", id);
-    if (a === "remove") { await api("remove", id); if (S.sel === id) select(null); }
+    if (a === "remove") return doRemove(id);
     poll1();
   };
 }
@@ -515,11 +601,19 @@ $("#t-shutdown").onchange = (e) => api("set_toggle", "shutdown_when_done", e.tar
 $("#t-awake").onchange = (e) => api("set_toggle", "keep_awake", e.target.checked);
 $("#btn-add").onclick = $("#btn-add-empty").onclick = async () => { const ids = await api("pick_files"); await poll1(); if (ids && ids.length) select(ids[0]); };
 $("#btn-render").onclick = async () => {
-  if (S.last && S.last.status.running) { await api("stop"); poll1(); return; }
+  if (S.last && S.last.status.running) { Sound.play("stop"); await api("stop"); poll1(); return; }
   const r = await api("render_all", false);
   if (r && r.confirm) showConfirm(r.confirm);
+  else if (r && r.ok) launched();
   poll1();
 };
+
+function launched() {
+  Sound.play("render");
+  const b = $("#btn-render");
+  b.classList.remove("launch"); void b.offsetWidth; b.classList.add("launch");
+  setTimeout(() => b.classList.remove("launch"), 600);
+}
 
 /* ------------------------------------------------------------ dialogs */
 function openModal(kind, html) {
@@ -540,7 +634,7 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target.closest && e.target.closest("input, select, textarea");
   if (!typing && !S.modal && S.sel && e.key === "Delete") {
     const j = S.jobs.find((x) => x.id === S.sel);
-    if (j && j.can_edit) api("remove", S.sel).then(() => { select(null); poll1(); });
+    if (j && j.can_edit) doRemove(S.sel);
   }
 });
 
@@ -555,7 +649,7 @@ function showConfirm(c) {
     const b = e.target.closest("[data-x]");
     if (!b) return;
     closeModal();
-    if (b.dataset.x === "go") { await api("render_all", true); poll1(); }
+    if (b.dataset.x === "go") { await api("render_all", true); launched(); poll1(); }
   };
 }
 function showShutdown(secs) {
@@ -594,6 +688,9 @@ async function openSettings() {
       <div class="set-sec"><h3>Timing</h3>
         <label class="opt"><span class="toggle"><input type="checkbox" id="s-auto" ${s.auto_time ? "checked" : ""}><i></i></span><span>Time a test frame by itself<small>Runs after a project is added, or after a change that affects speed. Turn off for scenes so heavy that one frame takes many minutes.</small></span></label>
       </div>
+      <div class="set-sec"><h3>Sounds</h3>
+        <label class="opt"><span class="toggle"><input type="checkbox" id="s-snd" ${s.sounds ? "checked" : ""}><i></i></span><span>Play small sounds<small>When a render starts or stops, a project is removed, one finishes, or something fails.</small></span></label>
+      </div>
       <div class="set-sec"><h3>When something goes wrong</h3>
         <div class="set-row"><label for="s-retries">Retries after a crash</label><input class="field n" id="s-retries" value="${s.retries}"></div>
         <div class="set-row"><label for="s-freeze">Minutes of silence before Blender counts as stuck</label><input class="field n" id="s-freeze" value="${s.freeze_minutes}"></div>
@@ -623,7 +720,7 @@ async function openSettings() {
     if (x === "logs") api("open_logs_folder");
     if (x === "done") {
       await api("save_settings", { retries: $("#s-retries").value, freeze_minutes: $("#s-freeze").value, edited_files: $("#s-edited").value,
-                                   check_updates: $("#s-upd").checked, auto_time: $("#s-auto").checked });
+                                   check_updates: $("#s-upd").checked, auto_time: $("#s-auto").checked, sounds: $("#s-snd").checked });
       closeModal(); poll1();
     }
   };

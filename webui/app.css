@@ -73,7 +73,9 @@ h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line
 .kpi-num { font: 500 20px/1.2 var(--mono); letter-spacing: -0.02em; }
 
 /* ---------- buttons and controls */
-.btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line-2); background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line-2); background: transparent; color: var(--text); cursor: pointer; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .12s cubic-bezier(.2,.8,.2,1), opacity .15s ease; }
+.btn:active:not(:disabled) { transform: scale(.96); }
 .btn:hover { background: var(--raised); }
 .btn.primary { background: var(--accent-btn); border-color: var(--accent-btn); color: #fff; font-weight: 600; }
 .btn.primary:hover { background: #8a6dd6; }
@@ -124,7 +126,7 @@ h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line
 
 /* ---------- the table */
 .table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 28px; }
-.thead, .row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 104px 96px 128px 136px 32px; align-items: center; column-gap: 16px; }
+.thead, .row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 104px 96px 128px 136px 64px; align-items: center; column-gap: 16px; }
 .thead { padding: 12px 10px 8px; color: var(--muted); font-size: 12px; }
 .thead .c-fr, .thead .c-time, .thead .c-prog, .thead .c-bl { text-align: right; }
 .tbody { overflow-y: auto; min-height: 0; flex: 1; padding-bottom: 20px; }
@@ -229,7 +231,7 @@ select option { background: #1c1c21; }
 .logwhy { margin-bottom: 10px; color: #f0a2b0; }
 
 /* ---------- floating things */
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line-2); padding: 10px 16px; border-radius: var(--r); box-shadow: 0 12px 32px rgba(0,0,0,.5); max-width: min(560px, calc(100% - 32px)); z-index: 40; }
+.toast { display: flex; align-items: center; gap: 14px; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--line-2); padding: 10px 16px; border-radius: var(--r); box-shadow: 0 12px 32px rgba(0,0,0,.5); max-width: min(560px, calc(100% - 32px)); z-index: 40; }
 .menu { position: fixed; z-index: 50; min-width: 230px; padding: 5px; border-radius: var(--r); background: var(--raised); border: 1px solid var(--line-2); box-shadow: 0 14px 40px rgba(0,0,0,.55); }
 .menu button { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; background: none; border-radius: 4px; cursor: pointer; color: var(--text-2); }
 .menu button:hover, .menu button:focus-visible { background: #26262d; color: var(--text); outline: none; }
@@ -256,11 +258,11 @@ select option { background: #1c1c21; }
 
 /* ---------- narrower windows */
 /* inspector open beside the table: Blender and frames move to the inspector, the name keeps its room */
-#app:not(.no-insp) .thead, #app:not(.no-insp) .row { grid-template-columns: minmax(0, 1fr) 84px 112px 128px 32px; }
+#app:not(.no-insp) .thead, #app:not(.no-insp) .row { grid-template-columns: minmax(0, 1fr) 84px 112px 128px 64px; }
 #app:not(.no-insp) .c-bl, #app:not(.no-insp) .c-fr { display: none !important; }
 #app:not(.no-insp) .thumb { width: 64px; height: 36px; }
 @media (max-width: 1240px) {
-  .thead, .row { grid-template-columns: minmax(0, 1fr) 96px 120px 130px 32px; }
+  .thead, .row { grid-template-columns: minmax(0, 1fr) 96px 120px 130px 64px; }
   .c-bl, .c-fr { display: none !important; }
 }
 
@@ -278,7 +280,7 @@ select option { background: #1c1c21; }
   .sched-opts { display: none; }
   .title-right .btn span { display: none; }
   .title-right .btn { width: 36px; padding: 0; justify-content: center; }
-  .thead, .row { grid-template-columns: minmax(0, 1fr) 110px 32px; }
+  .thead, .row { grid-template-columns: minmax(0, 1fr) 110px 64px; }
   .c-time, .c-prog { display: none !important; }
 }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -290,3 +292,29 @@ select option { background: #1c1c21; }
 .set-btns{display:flex;gap:8px;margin-top:10px}
 .set-foot{color:var(--muted);font-size:12px}
 .spacer{flex:1}
+
+/* row actions: delete is one click, with Undo in the message that follows */
+.row-acts { display: flex; justify-content: flex-end; gap: 2px; }
+.row-acts .btn { opacity: 0; }
+.row:hover .row-acts .btn, .row.sel .row-acts .btn, .row-acts .btn:focus-visible { opacity: 1; }
+.del-btn:hover:not(:disabled) { color: var(--neg); background: rgba(229, 86, 111, .1); }
+.del-btn:disabled { opacity: 0 !important; }
+.toast .btn { height: 26px; padding: 0 10px; font-size: 12px; color: var(--accent); border-color: transparent; font-weight: 600; }
+.toast .btn:hover { background: rgba(139, 111, 224, .14); }
+
+/* small motion: a row leaving, a row arriving, the toast, the render button starting */
+.row.leaving { pointer-events: none; animation: row-out .2s cubic-bezier(.4,0,1,1) forwards; overflow: hidden; }
+@keyframes row-out { to { opacity: 0; transform: translateX(16px); } }
+.row.arrive { animation: row-in .26s cubic-bezier(.2,.8,.2,1); }
+@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } }
+.toast:not([hidden]) { animation: toast-in .2s cubic-bezier(.2,.8,.2,1); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+.btn.launch { animation: launch .5s cubic-bezier(.2,.8,.2,1); }
+@keyframes launch { 0% { box-shadow: 0 0 0 0 rgba(139, 111, 224, .55); } 100% { box-shadow: 0 0 0 10px rgba(139, 111, 224, 0); } }
+.seg { transition: flex-grow .35s cubic-bezier(.2,.8,.2,1), background-color .15s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .row.leaving, .row.arrive, .toast:not([hidden]), .btn.launch { animation: none; }
+  .btn, .seg { transition: none; }
+  .btn:active:not(:disabled) { transform: none; }
+  .row.leaving { opacity: 0; }
+}

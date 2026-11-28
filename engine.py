@@ -230,6 +230,7 @@ DEFAULT_SETTINGS = {
     "freeze_minutes": 30,          # no output for this long = Blender is stuck
     "check_updates": True,         # look for a new version when the app opens
     "auto_time": True,             # time a test frame by itself after a file is added or changed
+    "sounds": True,                # small sounds for render, remove, done and failed
 }
 
 JOB_FIELDS = {
