@@ -69,6 +69,7 @@ class Core:
         self.update_path = None
         self.shutdown_at = None
         self.close_requested = False
+        self.scanned = False
         self.window = None
         self.quit_cb = None
         self.last_summary = None
@@ -202,6 +203,7 @@ class Core:
 
     def _scan_blenders(self):
         E.scan_blenders(self.store.settings)
+        self.scanned = True
         self.store.save()
         if not self.store.settings.get("blenders"):
             self.notice("no-blender", "bad", "Blender wasn't found on this computer. Add it in Settings.",
@@ -365,7 +367,8 @@ class Core:
         else:
             ready = sum(1 for j in jobs if j["status"] != "Done")
             if not bl:
-                out["text"] = "Looking for Blender on this computer..."
+                out["text"] = ("Blender wasn't found. Add it in Settings." if self.scanned
+                               else "Looking for Blender on this computer...")
             elif self.estimating:
                 out["text"] = "Timing test frames: %s (%d left)" % (self.est_current or "starting",
                                                                     len(self.estimating))
