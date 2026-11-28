@@ -73,6 +73,7 @@ class Core:
         self.window = None
         self.quit_cb = None
         self.last_summary = None
+        self.timers = {}
         self.confirm = None
         self.force_close = False
         self.runner = E.Runner(self.store, on_change=self._job_changed, on_line=self._line, on_done=self._done)
@@ -139,6 +140,35 @@ class Core:
             self.estimating.add(j["id"])
             self.inspect_q.put(("estimate", j, self.est_gen))
 
+    def maybe_time(self, j, force=False):
+        """Time a test frame by itself when the file or a setting that changes speed has changed.
+        Never while a queue renders, and never for projects that are done, off or skipped."""
+        if not (force or self.store.settings.get("auto_time", True)):
+            return
+        if self.runner.running or self.pending_render or not j["enabled"]:
+            return
+        if j["status"] in LIVE or j["status"] in ("Done", "Skipped", "Waiting") or not j.get("report"):
+            return
+        if any(l == "block" for l, _ in j.get("issues") or []):
+            return
+        est = j.get("est") or {}
+        if force or est.get("key") != E.estimate_key(j, self.store.settings, with_file=True):
+            self._queue_estimate(j)
+
+    def time_later(self, j, delay=2.5):
+        """After a setting changes, wait for the typing to stop, then time it again."""
+        t = self.timers.pop(j["id"], None)
+        if t:
+            t.cancel()
+        t = threading.Timer(delay, lambda: (self.timers.pop(j["id"], None), self.maybe_time(j)))
+        t.daemon = True
+        self.timers[j["id"]] = t
+        t.start()
+
+    def time_all(self):
+        for j in self.store.jobs:
+            self.maybe_time(j)
+
     def _cancel_estimates(self):
         self.est_gen += 1
         self.estimating.clear()
@@ -176,6 +206,7 @@ class Core:
                 j["message"] = "Couldn't read this file. " + str(exc)
             self.inspecting.discard(j["id"])
             self.recheck()
+            self.maybe_time(j)
             if self.pending_render and not self.inspecting:
                 self.pending_render = False
                 self.render_all(confirmed=False, from_wait=True)
@@ -211,6 +242,7 @@ class Core:
         else:
             self.drop_notice("no-blender")
         self._reread_changed_blender()
+        self.time_all()
 
     def _reread_changed_blender(self):
         for j in self.store.jobs:
@@ -249,6 +281,27 @@ class Core:
                 total += secs
         return total, unknown
 
+    def schedule(self):
+        """Tonight's order of work: each project that will render, how long it takes and when it ends."""
+        segs, t, unknown = [], 0.0, 0
+        for j in self.store.jobs:
+            if not j["enabled"] or j["status"] in ("Done", "Skipped"):
+                continue
+            if self.runner.running and j["status"] == "Queued":
+                continue
+            secs = self.job_left(j)
+            live = j["status"] in LIVE
+            if secs is None:
+                unknown += 1
+                segs.append({"id": j["id"], "name": j.get("output_name") or os.path.basename(j["path"]), "secs": None, "live": live})
+                continue
+            t += secs
+            segs.append({"id": j["id"], "name": j.get("output_name") or os.path.basename(j["path"]), "secs": secs, "live": live,
+                         "ends": E.clock_time(t), "frac": ((j.get("done") or 0) / float(j.get("total") or 1))
+                         if live else 0.0})
+        return {"segs": segs, "total": t, "unknown": unknown, "ends": E.clock_time(t) if t else "",
+                "now": E.clock_time(0), "running": self.runner.running}
+
     def estimate_text(self, j):
         if j["status"] == "Done" and j.get("started") and j.get("finished"):
             return "Took %s to render." % dur(j["finished"] - j["started"])
@@ -264,12 +317,14 @@ class Core:
                 about(secs).capitalize(), per(est["spf"]), per(est.get("overhead") or 0))
         if src == "history":
             t = "%s to render, going by the last time it rendered with these settings." % about(secs).capitalize()
-            return t + (" Settings changed since the test frame: press Check to time it again." if est else "")
+            return t
         if j.get("est_error"):
             return "Couldn't time a test frame: %s" % j["est_error"]
         if est:
-            return "Settings or the file changed since the test frame. Press Check to time it again."
-        return "Press Check to time a test frame and see how long this will take."
+            return "Settings or the file changed. A new test frame will be timed shortly."
+        if not self.store.settings.get("auto_time", True):
+            return "Automatic timing is off. Use Time again in the project's menu to see how long this takes."
+        return "Reading the file, then timing a test frame."
 
     # ------------------------------------------------------------------------------ the view
     def job_view(self, j, index):
@@ -319,7 +374,8 @@ class Core:
         elif j["enabled"] and j["status"] not in ("Skipped",):
             secs = self.job_left(j)
             time_text = "" if secs is None else ("under 1m" if secs < 60 else "≈ " + dur(secs))
-        bits = [scene.get("name") or j.get("scene") or ""]
+        bits = ["Saves as " + j["output_name"]] if j.get("output_name") else []
+        bits.append(scene.get("name") or j.get("scene") or "")
         cam = j.get("camera") or scene.get("camera")
         if cam:
             bits.append(cam)
@@ -380,7 +436,7 @@ class Core:
                     out["eta"] = "Whole queue " + about(left) + (", %d not timed yet" % unknown if unknown else "")
                     out["finish"] = "Done around %s if you start now" % E.clock_time(left)
                 elif ready:
-                    out["eta"] = "Press Check to time the queue"
+                    out["eta"] = "Timing test frames" if self.estimating else ""
         return out
 
     # ------------------------------------------------------------------------- render flow
@@ -434,7 +490,7 @@ class Core:
         if summary["failed"]:
             msg += ", %d failed. Open a failed project to see why" % summary["failed"]
         if summary["stopped"]:
-            msg = "Stopped. Render All continues from the last finished frame."
+            msg = "Stopped. Render all continues from the last finished frame."
         self.say(msg if msg.endswith(".") else msg + ".")
         if not summary["stopped"] and self.store.settings.get("shutdown_when_done"):
             self.shutdown_at = time.time() + 60
@@ -547,6 +603,7 @@ class Api:
             "toast": toast, "shutdown_in": max(0, int(c.shutdown_at - time.time())) if c.shutdown_at else None,
             "settings": {"shutdown_when_done": bool(c.store.settings.get("shutdown_when_done")),
                          "keep_awake": bool(c.store.settings.get("keep_awake", True))},
+            "schedule": c.schedule(), "timing": sorted(c.estimating),
             "close_requested": c.close_requested, "version": E.APP_VERSION, "credit": E.CREDIT,
             "selftest": "--selftest" in c.argv,
             "has_blender": bool(c.store.settings.get("blenders")),
@@ -610,7 +667,17 @@ class Api:
             j["report"] = None
             c._queue_inspect(j)
         c.recheck()
+        if set(changes or {}) & {"scene", "camera", "engine", "samples", "res_x", "res_y", "res_pct", "blender",
+                                 "allow_scripts"}:
+            c.time_later(j)
         return self.detail(jid)
+
+    def time_again(self, jid):
+        j = self._c.job(jid)
+        if j:
+            j["est_error"] = ""
+            self._c.maybe_time(j, force=True)
+        return True
 
     def thumb(self, jid):
         j = self._c.job(jid)
@@ -704,6 +771,7 @@ class Api:
         if j and j["status"] not in LIVE and j["status"] != "Waiting":
             j["enabled"] = not j["enabled"]
             self._c.recheck()
+            self._c.maybe_time(j)
         return True
 
     def reread(self, jid):
@@ -795,6 +863,7 @@ class Api:
                          for b in st.get("blenders", [])],
             "retries": st.get("retries", 2), "freeze_minutes": st.get("freeze_minutes", 30),
             "edited_files": st.get("edited_files", "latest"), "check_updates": st.get("check_updates", True),
+            "auto_time": st.get("auto_time", True),
             "version": E.APP_VERSION, "credit": E.CREDIT, "system": E.system_name(), "is_windows": E.IS_WIN,
         }
 
@@ -811,6 +880,10 @@ class Api:
             st["edited_files"] = changes["edited_files"]
         if "check_updates" in changes:
             st["check_updates"] = bool(changes["check_updates"])
+        if "auto_time" in changes:
+            st["auto_time"] = bool(changes["auto_time"])
+            if st["auto_time"]:
+                self._c.time_all()
         self._c.store.save()
         return self.settings()
 

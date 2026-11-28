@@ -229,6 +229,7 @@ DEFAULT_SETTINGS = {
     "edited_files": "latest",      # "latest" or "skip"
     "freeze_minutes": 30,          # no output for this long = Blender is stuck
     "check_updates": True,         # look for a new version when the app opens
+    "auto_time": True,             # time a test frame by itself after a file is added or changed
 }
 
 JOB_FIELDS = {
@@ -281,7 +282,7 @@ class Store:
         for j in self.jobs:
             if j["status"] in ("Rendering", "Starting", "Retrying", "Making video"):
                 j["status"] = "Interrupted"
-                j["message"] = "The app or computer closed mid render. Render All will continue from the last finished frame."
+                j["message"] = "The app or computer closed during a render. Render all will continue from the last finished frame."
                 interrupted = True
             elif j["status"] in ("Checking", "Waiting"):
                 j["status"] = "Queued"
@@ -831,10 +832,10 @@ class Runner:
             return
         if job.get("queued_mtime") and os.path.getmtime(job["path"]) != job["queued_mtime"]:
             if settings.get("edited_files") == "skip":
-                self._set(job, status="Skipped", message="The file was saved again after Render All was "
+                self._set(job, status="Skipped", message="The file was saved again after Render all was "
                                                          "pressed, so it was skipped (see Settings).")
                 return
-            job["message"] = "The file was saved again after Render All, so the latest save was rendered."
+            job["message"] = "The file was saved again after Render all, so the latest save was rendered."
         exe, note = resolve_blender(job, settings)
         if not exe:
             self._set(job, status="Failed", message=note)
@@ -856,7 +857,7 @@ class Runner:
                           if "latest save" in job.get("message", "") else "")
                 return
         if self.stop_flag.is_set():
-            self._set(job, status="Stopped", message="Stopped. Render All continues from the last finished frame.")
+            self._set(job, status="Stopped", message="Stopped. Render all continues from the last finished frame.")
             return
         self._set(job, status="Failed", finished=time.time(), message=reason)
 
