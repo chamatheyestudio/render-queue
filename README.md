@@ -12,6 +12,8 @@ Built by Matte Black. Free to use and share.
 3. Drag .blend files onto the window, or click **Add files**.
 4. Press **Render All**.
 
+The app uses Microsoft Edge WebView2 to draw its window. It comes with Windows 10 and 11, so there's normally nothing to install. If it's missing, the app says so and opens the download page.
+
 The app finds Blender by itself, including Steam installs. If yours lives somewhere unusual, add it in **Settings > Add Blender**.
 
 ## How each choice works
@@ -24,7 +26,7 @@ The app finds Blender by itself, including Steam installs. If yours lives somewh
 | Output folder and name | Type your own, or leave empty to use the file's output path. |
 | Shut down when finished | Toggle at the bottom of the window. You get 60 seconds to cancel. |
 
-**Duplicate** a job (right click) to render another scene or camera from the same file.
+**Duplicate** a project (right click, or the ··· button) to render another scene or camera from the same file. Drag projects by their handle to change the order.
 
 ## How long will it take?
 
@@ -40,7 +42,7 @@ The app finds Blender by itself, including Steam installs. If yours lives somewh
 | Problem | What the app does |
 |---|---|
 | Blender crashes halfway | Retries automatically and continues from the last finished frame. If it keeps failing, it moves on to the next project. |
-| Why did it fail? | A plain reason shows in the app, and **RENDER FAILED - name.txt** with the full log is saved next to the render. |
+| Why did it fail? | A plain reason shows on the project in the app. Click **View log** for Blender's full output. Nothing is written into your render folder. |
 | Video file ruined by a crash | Video outputs render as frames first, then become the video in the file's own format and settings, sound included. Turn off "Frames first" to render straight to video. |
 | Old frames in the folder | Replaced by default. Choose "Keep them, render the rest" to continue an earlier render. |
 | Two projects saving to the same place | Caught before rendering. Splitting one shot's frames across two jobs is allowed. |
@@ -91,10 +93,10 @@ python engine.py run --shutdown
 
 | File | Purpose |
 |---|---|
-| app.py | The window |
-| ui_blender.py | The Blender look: colours, panels and rounded controls |
+| app.py | Starts the app window |
+| core.py | Everything the window can do: the queue, checks, estimates, updates |
+| webui | The interface: index.html, app.css, app.js, and the Inter font |
 | updater.py | Checks for, downloads and installs new versions |
-| fonts | Inter, the font Blender uses (free, SIL Open Font License) |
 | engine.py | Finds Blender, checks jobs, runs the queue, keeps logs |
 | rq_worker.py | Runs inside Blender. Works with Blender 2.83 up to 5.x |
 | build_windows.bat | Builds Render Queue.exe on any Windows PC with Python |

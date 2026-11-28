@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Render Queue</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div class="brand">
+      <img src="icon.png" alt="" class="logo">
+      <div>
+        <div class="brand-name">Render Queue</div>
+        <div class="brand-by" id="credit">Built by Matte Black</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btn-add" title="Add .blend files"><svg class="ic"><use href="#i-plus"/></svg><span>Add files</span></button>
+      <button class="btn ghost" id="btn-check" title="Read every file and time a test frame"><svg class="ic"><use href="#i-gauge"/></svg><span>Check</span></button>
+      <button class="btn accent" id="btn-render"><svg class="ic"><use href="#i-play"/></svg><span>Render all</span></button>
+      <button class="btn icon ghost" id="btn-settings" title="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+
+  <div id="notices"></div>
+
+  <main class="main">
+    <section class="queue" id="queue-pane">
+      <div class="queue-head">
+        <div>
+          <h1>Queue</h1>
+          <div class="queue-sub" id="queue-sub"></div>
+        </div>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="drop">
+          <svg class="ic big"><use href="#i-file"/></svg>
+          <div class="empty-title">Drop .blend files here</div>
+          <div class="empty-sub">Or add them, and they render one after another while you get on with other things.</div>
+          <button class="btn accent" id="btn-add-empty"><svg class="ic"><use href="#i-plus"/></svg><span>Add files</span></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="detail" id="detail" hidden>
+      <div class="detail-scroll" id="detail-scroll"></div>
+    </aside>
+  </main>
+
+  <section class="console" id="console" hidden>
+    <div class="console-head"><span>Blender output</span><button class="btn icon ghost sm" id="console-close" title="Hide"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <pre id="console-text"></pre>
+  </section>
+
+  <footer class="bar">
+    <div class="bar-left">
+      <label class="switch-row" title="Shut the computer down when the whole queue is finished"><span class="switch"><input type="checkbox" id="t-shutdown"><i></i></span>Shut down when finished</label>
+      <label class="switch-row" title="Stop the computer sleeping while it renders"><span class="switch"><input type="checkbox" id="t-awake"><i></i></span>Keep awake</label>
+    </div>
+    <div class="bar-mid">
+      <div class="bar-text"><span id="status-text"></span><span class="eta" id="status-eta"></span></div>
+      <div class="meter" id="meter" hidden><i id="meter-fill"></i></div>
+    </div>
+    <div class="bar-right">
+      <span class="finish" id="status-finish"></span>
+      <button class="btn ghost sm" id="btn-console"><svg class="ic"><use href="#i-terminal"/></svg><span>Output</span></button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true"></div>
+  <div class="menu" id="menu" hidden></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.5-7.2a.8.8 0 0 0 0-1.4L8.2 4.1A.8.8 0 0 0 7 4.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6M20 4v4.6h-4.6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  </defs>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>
