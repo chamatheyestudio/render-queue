@@ -1,0 +1,101 @@
+# Render Queue for Blender
+
+Add several Blender projects, choose how each one renders, press **Render All**, and walk away.
+Every project renders one after another in the background. Blender never opens a window, and your .blend files are never changed.
+
+Built by Matte Black. Free to use and share.
+
+## Getting started (Windows)
+
+1. Double click **Render Queue.exe**. Nothing to install.
+2. The first time, Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. This appears because the app isn't code-signed. After the first run, it won't show again.
+3. Drag .blend files onto the window, or click **Add files**.
+4. Press **Render All**.
+
+The app finds Blender by itself, including Steam installs. If yours lives somewhere unusual, add it in **Settings > Add Blender**.
+
+## How each choice works
+
+| Setting | What it does |
+|---|---|
+| Blender version | Uses the Blender the file was saved in. If that one isn't installed, the closest newer version is used, and you're told. |
+| Scene, camera, frames, resolution, engine, samples | Leave empty to use what's saved in the file. Fill in only what you want to change. |
+| GPU or CPU | Follows Blender's own Preferences. If the file asks for GPU but none is on, you get a warning before rendering. |
+| Output folder and name | Type your own, or leave empty to use the file's output path. |
+| Shut down when finished | Toggle at the bottom of the window. You get 60 seconds to cancel. |
+
+**Duplicate** a job (right click) to render another scene or camera from the same file.
+
+## How long will it take?
+
+* **Check** renders one test frame of each project (into a temporary folder, never your output) and shows the time in the **Time** column. Select a project to see the details.
+* Projects that rendered before show an estimate straight away, from how long they took last time with the same settings.
+* The status bar shows the time for the whole queue and when it should finish, for example "done around 3:40 AM".
+* While rendering, every project counts down live from its real speed, and the finish time keeps updating.
+* Change a setting such as samples or resolution, or save the file again, and the old test frame no longer counts. Press Check to time it again.
+* The first frame after Blender opens also covers one-off setup, so the test times that separately. Making a video from frames isn't included in the estimate.
+
+## What protects your overnight render
+
+| Problem | What the app does |
+|---|---|
+| Blender crashes halfway | Retries automatically and continues from the last finished frame. If it keeps failing, it moves on to the next project. |
+| Why did it fail? | A plain reason shows in the app, and **RENDER FAILED - name.txt** with the full log is saved next to the render. |
+| Video file ruined by a crash | Video outputs render as frames first, then become the video in the file's own format and settings, sound included. Turn off "Frames first" to render straight to video. |
+| Old frames in the folder | Replaced by default. Choose "Keep them, render the rest" to continue an earlier render. |
+| Two projects saving to the same place | Caught before rendering. Splitting one shot's frames across two jobs is allowed. |
+| Missing textures or linked files | Listed before rendering so nothing comes out pink by surprise. |
+| Simulations not baked | Warned before rendering. |
+| Compositor File Output nodes | Shows where they save. Optional switch sends them to the job's folder. |
+| Rigs with drivers or scripts | Scripts are allowed by default so rigs move correctly. |
+| GPU runs out of memory | Stops that job straight away with a clear reason, and the frame that was rendering is never trusted. |
+| Blender freezes | Treated as stuck after 30 silent minutes, then retried. |
+| A file is saved again mid-queue | Renders the latest save and notes it, or skips it (Settings). |
+| Computer goes to sleep | Kept awake while rendering. |
+| Power cut or Windows Update restart | Reopen the app and press Render All. It continues from the last finished frame. |
+
+Windows Update: no app can block a forced restart, so pause updates before a long queue (Settings has a shortcut).
+
+## Updates
+
+The app updates itself. When a new version is out, a bar appears at the top with **Update now**. Click it and the app downloads the new version, checks the file is genuine, swaps itself and reopens. Your queue, settings and logs stay exactly as they were.
+
+* It never updates in the middle of a render. If a queue is running, the update waits until it finishes.
+* If the swap fails (for example, antivirus is holding the file), the old version is put back and still works.
+* A damaged or tampered download is refused, and nothing changes.
+* Turn the automatic check off, or check by hand, in **Settings > Updates**.
+* If the app lives in a protected folder such as Program Files, it can't replace itself. The bar shows **Download** instead and opens the release page. Keeping the app on the Desktop or in Documents avoids this.
+
+New versions are published as GitHub Releases. To release one, set `APP_VERSION` in engine.py, then push a matching tag such as `v1.2.0`. GitHub builds the Windows, Mac and Linux apps and publishes them, and every copy of the app sees the update the next time it opens.
+
+## Logs
+
+Click **Open logs folder** at the bottom of the window. Each job has its own log, and a summary is saved when the queue finishes.
+
+## Other systems
+
+The same app runs on Mac and Linux.
+
+* **From the source:** install Python 3.10 or newer, run `pip install -r requirements.txt`, then `python app.py`.
+* **Ready-made Mac and Linux apps:** download them from the same GitHub release as the Windows app. They update themselves the same way.
+
+Command line, for render machines with no screen:
+
+```
+python engine.py add shot1.blend shot2.blend
+python engine.py check
+python engine.py run --shutdown
+```
+
+## Files
+
+| File | Purpose |
+|---|---|
+| app.py | The window |
+| ui_blender.py | The Blender look: colours, panels and rounded controls |
+| updater.py | Checks for, downloads and installs new versions |
+| fonts | Inter, the font Blender uses (free, SIL Open Font License) |
+| engine.py | Finds Blender, checks jobs, runs the queue, keeps logs |
+| rq_worker.py | Runs inside Blender. Works with Blender 2.83 up to 5.x |
+| build_windows.bat | Builds Render Queue.exe on any Windows PC with Python |
+| .github/workflows/build.yml | Builds Windows, Mac and Linux apps on GitHub, and publishes releases |

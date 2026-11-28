@@ -1,0 +1,85 @@
+name: Build and release Render Queue
+
+# Every push builds the apps (download them from the run page to test).
+# Pushing a version tag such as v1.2.0 also publishes a GitHub Release, which is what the
+# app's "Update now" uses. The tag must match APP_VERSION in engine.py.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            sep: ";"
+            asset: Render-Queue-Windows.exe
+          - os: macos-latest
+            sep: ":"
+            asset: Render-Queue-Mac.zip
+          - os: ubuntu-latest
+            sep: ":"
+            asset: Render-Queue-Linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version tag matches the app
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          app=$(python -c "import re;print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('engine.py').read()).group(1))")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$app" != "$tag" ]; then echo "Tag v$tag but engine.py says $app"; exit 1; fi
+      - name: Install
+        run: python -m pip install pyinstaller zstandard tkinterdnd2 pillow
+      - name: Build
+        shell: bash
+        run: >
+          pyinstaller --noconfirm --windowed --clean --name "Render Queue" --icon icon.ico
+          --add-data "rq_worker.py${{ matrix.sep }}." --add-data "icon.png${{ matrix.sep }}."
+          --add-data "fonts${{ matrix.sep }}fonts"
+          --collect-all tkinterdnd2 --hidden-import zstandard
+          ${{ matrix.os != 'macos-latest' && '--onefile' || '' }} app.py
+      - name: Package
+        shell: bash
+        run: |
+          mkdir out
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "dist/Render Queue.exe" "out/${{ matrix.asset }}"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            ditto -c -k --keepParent "dist/Render Queue.app" "out/${{ matrix.asset }}"
+          else
+            cp "dist/Render Queue" "out/${{ matrix.asset }}" && chmod +x "out/${{ matrix.asset }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Render Queue ${{ github.ref_name }}
+          generate_release_notes: true
+          files: out/*
