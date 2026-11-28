@@ -166,7 +166,7 @@ h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line
 .more-btn { opacity: 0; }
 .row:hover .more-btn, .row.sel .more-btn, .more-btn:focus-visible { opacity: 1; }
 
-.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; border-top: 1px solid var(--line); padding: 40px 20px; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 40px 20px; }
 .empty-title { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
 .empty-sub { margin: 0 0 10px; color: var(--muted); max-width: 400px; }
 .none { padding: 28px 10px; color: var(--muted); border-top: 1px solid var(--line); }
