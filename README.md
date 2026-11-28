@@ -66,7 +66,7 @@ The app updates itself. When a new version is out, a bar appears at the top with
 * Turn the automatic check off, or check by hand, in **Settings > Updates**.
 * If the app lives in a protected folder such as Program Files, it can't replace itself. The bar shows **Download** instead and opens the release page. Keeping the app on the Desktop or in Documents avoids this.
 
-New versions are published as GitHub Releases. To release one, set `APP_VERSION` in engine.py, then push a matching tag such as `v1.2.0`. GitHub builds the Windows, Mac and Linux apps and publishes them, and every copy of the app sees the update the next time it opens.
+New versions are published as GitHub Releases. To release one, raise `APP_VERSION` in engine.py (for example to 1.2.0) and push to main. GitHub builds the Windows, Mac and Linux apps and publishes them, and every copy of the app sees the update the next time it opens.
 
 ## Logs
 

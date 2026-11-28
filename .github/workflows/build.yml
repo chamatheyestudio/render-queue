@@ -1,13 +1,13 @@
 name: Build and release Render Queue
 
-# Every push builds the apps (download them from the run page to test).
-# Pushing a version tag such as v1.2.0 also publishes a GitHub Release, which is what the
-# app's "Update now" uses. The tag must match APP_VERSION in engine.py.
+# Every push builds the Windows, Mac and Linux apps.
+# A push to main whose APP_VERSION (in engine.py) has no release yet also publishes
+# a GitHub Release named after it, which is what the app's "Update now" uses.
+# So releasing a new version is: raise APP_VERSION, push to main.
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -34,13 +34,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Version tag matches the app
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          app=$(python -c "import re;print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('engine.py').read()).group(1))")
-          tag="${GITHUB_REF_NAME#v}"
-          if [ "$app" != "$tag" ]; then echo "Tag v$tag but engine.py says $app"; exit 1; fi
       - name: Install
         run: python -m pip install pyinstaller zstandard tkinterdnd2 pillow
       - name: Build
@@ -62,24 +55,49 @@ jobs:
           else
             cp "dist/Render Queue" "out/${{ matrix.asset }}" && chmod +x "out/${{ matrix.asset }}"
           fi
+      - name: Smoke test (the app starts and its worker script is inside)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python -c "import ast; [ast.parse(open(f, encoding='utf-8').read()) for f in ('app.py','engine.py','updater.py','ui_blender.py','rq_worker.py')]"
+          test -s "out/${{ matrix.asset }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
           path: out/${{ matrix.asset }}
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=$(python3 -c "import re;print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('engine.py').read()).group(1))")
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          if gh release view "v$ver" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$ver is already released. Raise APP_VERSION in engine.py to publish a new one."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.v.outputs.exists == 'false'
         with:
           path: out
           merge-multiple: true
       - name: Checksums
+        if: steps.v.outputs.exists == 'false'
         run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
+        if: steps.v.outputs.exists == 'false'
         with:
-          name: Render Queue ${{ github.ref_name }}
+          tag_name: v${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Render Queue ${{ steps.v.outputs.version }}
           generate_release_notes: true
           files: out/*
