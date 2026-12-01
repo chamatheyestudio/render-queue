@@ -101,7 +101,7 @@ python engine.py run --shutdown
 |---|---|
 | app.py | Starts the app window |
 | core.py | Everything the window can do: the queue, checks, estimates, updates |
-| webui | The interface: index.html, app.css, app.js, and the Inter font |
+| webui | The interface: index.html, app.css, app.js and its fonts (Public Sans, JetBrains Mono) |
 | updater.py | Checks for, downloads and installs new versions |
 | engine.py | Finds Blender, checks jobs, runs the queue, keeps logs |
 | rq_worker.py | Runs inside Blender. Works with Blender 2.83 up to 5.x |
