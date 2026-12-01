@@ -1,6 +1,6 @@
 # Render Queue for Blender
 
-Add several Blender projects, choose how each one renders, press **Render All**, and walk away.
+Add several Blender projects, choose how each one renders, press **Render all**, and walk away.
 Every project renders one after another in the background. Blender never opens a window, and your .blend files are never changed.
 
 Built by Matte Black. Free to use and share.
@@ -10,7 +10,7 @@ Built by Matte Black. Free to use and share.
 1. Double click **Render Queue.exe**. Nothing to install.
 2. The first time, Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. This appears because the app isn't code-signed. After the first run, it won't show again.
 3. Drag .blend files onto the window, or click **Add files**.
-4. Press **Render All**.
+4. Press **Render all**.
 
 The app uses Microsoft Edge WebView2 to draw its window. It comes with Windows 10 and 11, so there's normally nothing to install. If it's missing, the app says so and opens the download page.
 
@@ -24,17 +24,23 @@ The app finds Blender by itself, including Steam installs. If yours lives somewh
 | Scene, camera, frames, resolution, engine, samples | Leave empty to use what's saved in the file. Fill in only what you want to change. |
 | GPU or CPU | Follows Blender's own Preferences. If the file asks for GPU but none is on, you get a warning before rendering. |
 | Output folder and name | Type your own, or leave empty to use the file's output path. |
-| Shut down when finished | Toggle at the bottom of the window. You get 60 seconds to cancel. |
+| Shut down when done | Switch above the queue, beside Keep awake. You get 60 seconds to cancel. |
 
-**Duplicate** a project (right click, or the ··· button) to render another scene or camera from the same file. Drag projects by their handle to change the order.
+Click a project to open its panel on the right, with tabs for **Settings**, **Checks** and **Log**.
+
+* **Remove** a project with the bin on its row (hover to see it), or press Delete. **Undo** in the message that follows puts it back.
+* **Duplicate** a project (right click, or the ··· button) to render another scene or camera from the same file.
+* Drag projects by their handle to change the order.
+* Changed something in Blender? Just save. The app notices within a few seconds and reads the file again by itself. The **Refresh** button (or F5) does the same on demand.
+* Small sounds play when a render starts or stops, a project is removed, one finishes, or something fails. Turn them off in **Settings > Sounds**.
 
 ## How long will it take?
 
-* **Check** renders one test frame of each project (into a temporary folder, never your output) and shows the time in the **Time** column. Select a project to see the details.
+* Each project times one test frame by itself as soon as it's added (into a temporary folder, never your output). The time shows in the **Time** column, in seconds for short jobs, and the test frame becomes the project's thumbnail.
 * Projects that rendered before show an estimate straight away, from how long they took last time with the same settings.
-* The status bar shows the time for the whole queue and when it should finish, for example "done around 3:40 AM".
+* **Tonight's order** shows the whole queue as one bar, each project as wide as the time it takes, with the clock time each one ends. The top right says when it should all be done, for example "Done around 3:40 AM".
 * While rendering, every project counts down live from its real speed, and the finish time keeps updating.
-* Change a setting such as samples or resolution, or save the file again, and the old test frame no longer counts. Press Check to time it again.
+* Change a setting such as samples or resolution, or save the file again, and it times a new test frame by itself. Never during a render. **Time again** in the ··· menu forces one, and **Settings > Timing** turns automatic timing off for very heavy scenes.
 * The first frame after Blender opens also covers one-off setup, so the test times that separately. Making a video from frames isn't included in the estimate.
 
 ## What protects your overnight render
@@ -42,7 +48,7 @@ The app finds Blender by itself, including Steam installs. If yours lives somewh
 | Problem | What the app does |
 |---|---|
 | Blender crashes halfway | Retries automatically and continues from the last finished frame. If it keeps failing, it moves on to the next project. |
-| Why did it fail? | A plain reason shows on the project in the app. Click **View log** for Blender's full output. Nothing is written into your render folder. |
+| Why did it fail? | A plain reason shows on the project in the app. The **Log** tab shows Blender's full output. Nothing is written into your render folder. |
 | Video file ruined by a crash | Video outputs render as frames first, then become the video in the file's own format and settings, sound included. Turn off "Frames first" to render straight to video. |
 | Old frames in the folder | Replaced by default. Choose "Keep them, render the rest" to continue an earlier render. |
 | Two projects saving to the same place | Caught before rendering. Splitting one shot's frames across two jobs is allowed. |
@@ -54,7 +60,7 @@ The app finds Blender by itself, including Steam installs. If yours lives somewh
 | Blender freezes | Treated as stuck after 30 silent minutes, then retried. |
 | A file is saved again mid-queue | Renders the latest save and notes it, or skips it (Settings). |
 | Computer goes to sleep | Kept awake while rendering. |
-| Power cut or Windows Update restart | Reopen the app and press Render All. It continues from the last finished frame. |
+| Power cut or Windows Update restart | Reopen the app and press Render all. It continues from the last finished frame. |
 
 Windows Update: no app can block a forced restart, so pause updates before a long queue (Settings has a shortcut).
 
@@ -72,7 +78,7 @@ New versions are published as GitHub Releases. To release one, raise `APP_VERSIO
 
 ## Logs
 
-Click **Open logs folder** at the bottom of the window. Each job has its own log, and a summary is saved when the queue finishes.
+Click the folder icon on the left edge of the window. The **Log** tab of a project shows its log inside the app, live while it renders. Each job has its own log, and a summary is saved when the queue finishes.
 
 ## Other systems
 
