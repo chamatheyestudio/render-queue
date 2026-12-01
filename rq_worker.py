@@ -394,8 +394,12 @@ def good_file(path):
 class Manifest:
     """Remembers which frames THIS job has finished, so a retry never trusts old or half written files."""
 
-    def __init__(self, folder, job_id, run_id):
-        self.path = os.path.join(folder, ".renderqueue_%s.json" % job_id)
+    def __init__(self, path, run_id):
+        # Kept in the app's own data folder, never in the render folder.
+        self.path = path
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         self.run_id = run_id
         self.frames = set()
         try:
@@ -473,7 +477,7 @@ def capture_movie_settings(r):
             "ffmpeg": ff, "use_file_extension": r.use_file_extension}
 
 
-def encode_video(src, frame_paths, movie, final_path):
+def encode_video(src, frame_paths, movie, final_path, work_dir):
     """Join the finished frames into the video format the .blend file asked for, using Blender itself."""
     emit("stage", {"text": "Making the video"})
     sr = src.render
@@ -537,16 +541,20 @@ def encode_video(src, frame_paths, movie, final_path):
     er.use_sequencer = True
     er.use_compositing = False
     er.use_file_extension = True
-    folder = os.path.dirname(final_path)
-    os.makedirs(folder, exist_ok=True)
-    er.filepath = os.path.join(folder, ".rq_encoding_")
+    os.makedirs(os.path.dirname(final_path), exist_ok=True)
+    # Write the video in the app's work folder first, so a half made file never sits next to the renders.
+    os.makedirs(work_dir, exist_ok=True)
+    er.filepath = os.path.join(work_dir, "encoding_")
     res = bpy.ops.render.render(animation=True, scene=enc.name)
     if "FINISHED" not in res:
         raise JobError("Blender could not make the video file.", 5, retry=True)
     written = er.frame_path(frame=enc.frame_start)
     if not good_file(written):
         raise JobError("The video file was not written.", 5, retry=True)
-    os.replace(written, final_path)
+    import shutil
+    if os.path.exists(final_path):
+        os.remove(final_path)
+    shutil.move(written, final_path)
     return final_path
 
 
@@ -572,7 +580,7 @@ def run_render(job):
             emit("device", {"text": "CPU", "warn": "The file asks for GPU, but no GPU is turned on in this "
                                                    "Blender version's preferences, so it is rendering on the CPU."})
         else:
-            emit("device", {"text": "CPU (the file is set to CPU)"})
+            emit("device", {"text": "CPU"})
     else:
         emit("device", {"text": r.engine.replace("BLENDER_", "").replace("_NEXT", "").title()})
 
@@ -636,7 +644,7 @@ def run_render(job):
     first = frame_files(scene, frames[0])[0]
     folder = os.path.dirname(first)
     os.makedirs(folder, exist_ok=True)
-    manifest = Manifest(folder, job["id"], job["run_id"])
+    manifest = Manifest(job["manifest"], job["run_id"])
     skip_mode = job.get("existing", "replace") == "skip"
 
     def finished(frame):
@@ -675,7 +683,7 @@ def run_render(job):
     outputs = [folder]
     if movie is not None:
         paths = [frame_files(scene, f)[0] for f in frames]
-        outputs.append(encode_video(scene, paths, movie, final_video))
+        outputs.append(encode_video(scene, paths, movie, final_video, job["work_dir"]))
     emit("result", {"ok": True, "outputs": outputs})
 
 
@@ -718,8 +726,23 @@ def run_estimate(job, out_dir):
         bpy.ops.render.render(animation=True, scene=scene.name)
         second = time.time() - t1
     steady = min(first, second) if second is not None else first
+    make_preview(r.frame_path(frame=frame), os.path.join(out_dir, "preview.png"))
     emit("result", {"ok": True, "seconds": round(steady, 3), "first": round(first, 3),
                     "second": round(second, 3) if second is not None else None, "frame": frame})
+
+
+def make_preview(src, dest, width=480):
+    """A small copy of the test frame for the app to show. Best effort: no preview is not an error."""
+    try:
+        img = bpy.data.images.load(src)
+        w, h = img.size
+        if w and h:
+            img.scale(width, max(1, int(round(h * width / float(w)))))
+        img.filepath_raw = dest
+        img.file_format = "PNG"
+        img.save()
+    except Exception as exc:
+        emit("warn", {"text": "No preview: %s" % exc})
 
 
 # ----------------------------------------------------------------------------------------- main

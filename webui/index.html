@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Render Queue</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <nav class="rail" aria-label="Main">
+    <img src="icon.png" alt="Render Queue" class="mark" title="Render Queue">
+    <button class="rail-btn on" id="nav-queue" title="Queue" aria-label="Queue"><svg class="ic"><use href="#i-list"/></svg></button>
+    <button class="rail-btn" id="nav-output" title="Blender output" aria-label="Blender output"><svg class="ic"><use href="#i-terminal"/></svg></button>
+    <button class="rail-btn" id="nav-logs" title="Open the logs folder" aria-label="Open the logs folder"><svg class="ic"><use href="#i-folder"/></svg></button>
+    <span class="rail-gap"></span>
+    <button class="rail-btn" id="nav-settings" title="Settings" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+  </nav>
+
+  <main class="work" id="work">
+    <div id="notices"></div>
+
+    <header class="titlerow">
+      <div class="title-left">
+        <h1>Queue</h1>
+        <p class="finding" id="finding"></p>
+      </div>
+      <div class="title-right">
+        <div class="kpi" id="kpi" hidden>
+          <span class="kpi-label" id="kpi-label">Done around</span>
+          <span class="kpi-num" id="kpi-num"></span>
+        </div>
+        <button class="btn icon" id="btn-refresh" title="Refresh: read the files again after saving in Blender (F5)" aria-label="Refresh"><svg class="ic"><use href="#i-redo"/></svg></button>
+        <button class="btn" id="btn-add"><svg class="ic"><use href="#i-plus"/></svg><span>Add files</span></button>
+        <button class="btn primary" id="btn-render"><svg class="ic"><use href="#i-play"/></svg><span>Render all</span></button>
+      </div>
+    </header>
+
+    <section class="sched" id="sched" aria-label="Schedule">
+      <div class="sched-head">
+        <span class="sched-title">Tonight's order</span>
+        <div class="sched-opts">
+          <label class="toggle" title="Shut the computer down when the whole queue is finished"><input type="checkbox" id="t-shutdown"><i></i>Shut down when done</label>
+          <label class="toggle" title="Stop the computer sleeping while it renders"><input type="checkbox" id="t-awake"><i></i>Keep awake</label>
+        </div>
+      </div>
+      <div class="strip" id="strip"></div>
+      <div class="ticks" id="ticks"></div>
+    </section>
+
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-f="all" class="on">All <b id="c-all">0</b></button>
+      <button role="tab" data-f="todo">To render <b id="c-todo">0</b></button>
+      <button role="tab" data-f="done">Done <b id="c-done">0</b></button>
+      <button role="tab" data-f="failed">Needs attention <b id="c-failed">0</b></button>
+    </div>
+
+    <div class="table-wrap" id="table-wrap">
+      <div class="thead">
+        <span class="c-proj">Project</span><span class="c-bl">Blender</span><span class="c-fr">Frames</span>
+        <span class="c-time">Time</span><span class="c-prog">Progress</span><span class="c-st">Status</span><span class="c-more"></span>
+      </div>
+      <div class="tbody" id="list"></div>
+      <div class="empty" id="empty" hidden>
+        <svg class="ic big"><use href="#i-file"/></svg>
+        <p class="empty-title">Drop .blend files or folders here</p>
+        <p class="empty-sub">Each one is read and timed with a test frame by itself, so you know how long the night will take before you start.</p>
+        <button class="btn primary" id="btn-add-empty"><svg class="ic"><use href="#i-plus"/></svg><span>Add files</span></button>
+      </div>
+      <div class="none" id="none" hidden>Nothing here.</div>
+    </div>
+
+    <section class="console" id="console" hidden aria-label="Blender output">
+      <div class="console-head"><span>Blender output</span><button class="btn ghost sm icon" id="console-close" title="Hide" aria-label="Hide Blender output"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <pre id="console-text"></pre>
+    </section>
+  </main>
+
+  <aside class="inspector" id="detail" hidden aria-label="Project">
+    <div class="insp-scroll" id="detail-scroll"></div>
+  </aside>
+
+  <div class="toast" id="toast" hidden role="status"></div>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="modal" id="modal" hidden role="dialog" aria-modal="true"></div>
+  <div class="menu" id="menu" hidden role="menu"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.5-7.2a.8.8 0 0 0 0-1.4L8.2 4.1A.8.8 0 0 0 7 4.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6M20 4v4.6h-4.6"/></symbol>
+  </defs>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>

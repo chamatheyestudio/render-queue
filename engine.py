@@ -23,7 +23,7 @@ import time
 import uuid
 
 APP_NAME = "Render Queue"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 CREDIT = "Built by Matte Black"
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
@@ -229,6 +229,8 @@ DEFAULT_SETTINGS = {
     "edited_files": "latest",      # "latest" or "skip"
     "freeze_minutes": 30,          # no output for this long = Blender is stuck
     "check_updates": True,         # look for a new version when the app opens
+    "auto_time": True,             # time a test frame by itself after a file is added or changed
+    "sounds": True,                # small sounds for render, remove, done and failed
 }
 
 JOB_FIELDS = {
@@ -241,7 +243,7 @@ JOB_FIELDS = {
     "status": "Queued", "done": 0, "total": 0, "device": "", "message": "",
     "file_version": None, "report": None, "report_mtime": None, "issues": [],
     "log": "", "outputs": [], "started": None, "finished": None, "queued_mtime": None,
-    "est": None, "est_error": "",
+    "est": None, "est_error": "", "thumb": "", "thumb_ver": 0,
 }
 
 
@@ -281,7 +283,7 @@ class Store:
         for j in self.jobs:
             if j["status"] in ("Rendering", "Starting", "Retrying", "Making video"):
                 j["status"] = "Interrupted"
-                j["message"] = "The app or computer closed mid render. Render All will continue from the last finished frame."
+                j["message"] = "The app or computer closed during a render. Render all will continue from the last finished frame."
                 interrupted = True
             elif j["status"] in ("Checking", "Waiting"):
                 j["status"] = "Queued"
@@ -652,6 +654,14 @@ def estimate_job(job, settings, on_proc=None, timeout=4 * 3600):
     finally:
         if on_proc:
             on_proc(None)
+        preview = os.path.join(folder, "preview.png")
+        if os.path.exists(preview):
+            thumbs = os.path.join(data_dir(), "thumbs")
+            os.makedirs(thumbs, exist_ok=True)
+            dest = os.path.join(thumbs, job["id"] + ".png")
+            shutil.copy(preview, dest)
+            job["thumb"] = dest
+            job["thumb_ver"] = int(time.time() * 1000)
         shutil.rmtree(folder, ignore_errors=True)
     wall = time.time() - t0
     result = None
@@ -823,10 +833,10 @@ class Runner:
             return
         if job.get("queued_mtime") and os.path.getmtime(job["path"]) != job["queued_mtime"]:
             if settings.get("edited_files") == "skip":
-                self._set(job, status="Skipped", message="The file was saved again after Render All was "
+                self._set(job, status="Skipped", message="The file was saved again after Render all was "
                                                          "pressed, so it was skipped (see Settings).")
                 return
-            job["message"] = "The file was saved again after Render All, so the latest save was rendered."
+            job["message"] = "The file was saved again after Render all, so the latest save was rendered."
         exe, note = resolve_blender(job, settings)
         if not exe:
             self._set(job, status="Failed", message=note)
@@ -848,15 +858,17 @@ class Runner:
                           if "latest save" in job.get("message", "") else "")
                 return
         if self.stop_flag.is_set():
-            self._set(job, status="Stopped", message="Stopped. Render All continues from the last finished frame.")
+            self._set(job, status="Stopped", message="Stopped. Render all continues from the last finished frame.")
             return
         self._set(job, status="Failed", finished=time.time(), message=reason)
-        self._save_failure_log(job, reason)
 
     def _attempt(self, job, exe, resume, attempt):
         jobfile = os.path.join(data_dir(), "jobs", job["id"] + ".json")
         payload = {k: job.get(k) for k in JOB_PAYLOAD_KEYS}
         payload["resume"] = resume
+        # Progress records and temporary video files live in the app's data folder, never in the render folder
+        payload["manifest"] = os.path.join(data_dir(), "manifests", job["id"] + ".json")
+        payload["work_dir"] = os.path.join(data_dir(), "work", job["id"])
         with open(jobfile, "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
         cmd = blender_cmd(exe, job, "render", ["--job", jobfile])
@@ -1018,25 +1030,6 @@ class Runner:
             except OSError:
                 continue
         return None
-
-    def _save_failure_log(self, job, reason):
-        """Put a readable copy of the log next to the render, so the reason is easy to find."""
-        try:
-            folder = output_folder(job)
-            os.makedirs(folder, exist_ok=True)
-            stem = os.path.splitext(os.path.basename(job["path"]))[0]
-            dest = os.path.join(folder, "RENDER FAILED - %s.txt" % stem)
-            with open(dest, "w", encoding="utf-8") as out:
-                out.write("Render Queue could not finish this render.\n\n")
-                out.write("File:    %s\nReason:  %s\nWhen:    %s\nFrames:  %s of %s finished\n\n"
-                          % (job["path"], reason, time.strftime("%Y-%m-%d %H:%M"), job.get("done"), job.get("total")))
-                out.write("Full Blender log below.\n" + "=" * 70 + "\n")
-                with open(job["log"], "r", encoding="utf-8", errors="replace") as fh:
-                    out.write(fh.read())
-            job["failure_log"] = dest
-            self.store.save()
-        except Exception:
-            pass
 
     def _write_summary(self, jobs, started):
         lines = ["Render Queue summary  %s" % time.strftime("%Y-%m-%d %H:%M"),
