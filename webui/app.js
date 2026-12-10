@@ -60,7 +60,7 @@ function listen(st) {
     const wasRunning = S.last && S.last.status.running;
     let done = 0, failed = 0, added = 0;
     for (const id in kinds) {
-      if (!(id in S.kinds)) added++;
+      if (!(id in S.kinds)) { added++; S.scrollTo = id; }
       else if (S.kinds[id] === "live" && kinds[id] === "done") done++;
       else if (S.kinds[id] !== "bad" && kinds[id] === "bad" && st.status.running) failed++;
     }
@@ -267,7 +267,25 @@ function renderList(jobs, timing) {
   });
   [...list.children].forEach((el) => { if (!seen.has(el.dataset.id) && !el.classList.contains("leaving")) el.remove(); });
   S.seen = true;
+  if (S.scrollTo) {
+    if (!shown.some((j) => j.id === S.scrollTo) && S.filter !== "all") $('#tabs button[data-f="all"]').click();
+    const el = list.querySelector(`[data-id="${S.scrollTo}"]`);
+    if (el) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    S.scrollTo = null;
+  }
+  updateMore();
 }
+function updateMore() {
+  const list = $("#list"), b = $("#more-below");
+  const bottom = list.getBoundingClientRect().bottom - 8;
+  const below = [...list.children].filter((el) => !el.classList.contains("leaving") && el.getBoundingClientRect().top > bottom - 20).length;
+  list.classList.toggle("has-more", below > 0);
+  b.hidden = below === 0;
+  if (below) b.textContent = `${below} more below`;
+}
+$("#list").addEventListener("scroll", updateMore, { passive: true });
+window.addEventListener("resize", updateMore);
+$("#more-below").onclick = () => { const l = $("#list"); l.scrollBy({ top: l.clientHeight - 60, behavior: "smooth" }); };
 document.addEventListener("animationend", (e) => {
   if (e.target.classList.contains("arrive")) e.target.classList.remove("arrive");
   if (e.target.classList.contains("leaving")) e.target.remove();
