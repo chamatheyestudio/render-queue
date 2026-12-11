@@ -326,9 +326,17 @@ select option { background: #1c1c21; }
 
 ::-webkit-scrollbar-thumb:hover { background: #55555f; background-clip: padding-box; border: 2px solid transparent; }
 /* more projects below the fold: say so, one click shows them */
-.tbody.has-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
-.more-below { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); height: 30px; padding: 0 14px; border-radius: 15px;
+.table-wrap.has-more::after { content: ""; position: absolute; left: 28px; right: 46px; bottom: 0; height: 64px; pointer-events: none; background: linear-gradient(to bottom, rgba(20,20,23,0), var(--ground)); }
+.more-below { position: absolute; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%); height: 30px; padding: 0 14px; border-radius: 15px;
   border: 1px solid var(--line-2); background: var(--raised); color: var(--text); font: 500 12px var(--sans); cursor: pointer;
   box-shadow: 0 6px 20px rgba(0,0,0,.45); transition: background-color .15s ease, transform .12s cubic-bezier(.2,.8,.2,1); }
 .more-below:hover { background: #26262d; }
 .more-below:active { transform: translateX(-50%) scale(.96); }
+
+/* the queue's own scrollbar: wide, with a visible track, so a long queue is obvious */
+#list { scrollbar-gutter: stable; }
+#list::-webkit-scrollbar { width: 14px; }
+#list::-webkit-scrollbar-track { background: #1c1c22; border-radius: 7px; border: 3px solid var(--ground); }
+#list::-webkit-scrollbar-thumb { background: #6a55b8; border-radius: 7px; border: 3px solid var(--ground); background-clip: padding-box; min-height: 48px; }
+#list::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; border: 3px solid var(--ground); }
+#list::-webkit-scrollbar-thumb:active { background: #a48cf0; background-clip: padding-box; border: 3px solid var(--ground); }

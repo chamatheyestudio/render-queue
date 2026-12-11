@@ -279,7 +279,7 @@ function updateMore() {
   const list = $("#list"), b = $("#more-below");
   const bottom = list.getBoundingClientRect().bottom - 8;
   const below = [...list.children].filter((el) => !el.classList.contains("leaving") && el.getBoundingClientRect().top > bottom - 20).length;
-  list.classList.toggle("has-more", below > 0);
+  $("#table-wrap").classList.toggle("has-more", below > 0);
   b.hidden = below === 0;
   if (below) b.textContent = `${below} more below`;
 }
